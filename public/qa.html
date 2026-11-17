@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OAuth QA · Ramble Club</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/qa.js"></script>
+</head>
+<body>
+  <header class="top"><div class="frame nav">
+    <a class="logo" href="/">Ramble Club</a><span class="demo">QA</span>
+    <a class="admin-back" href="/">Back to the shop</a>
+  </div></header>
+  <main class="frame admin">
+    <p class="eyebrow">Ramble Club QA</p>
+    <h1>OAuth simulator</h1>
+    <form id="unlock" class="admin-roster qa-section" autocomplete="off">
+      <label for="password">QA admin password</label>
+      <div class="admin-search">
+        <input id="password" type="password" required autocomplete="off">
+        <button class="button small" type="submit">Unlock</button>
+      </div>
+    </form>
+    <p id="qa-status" role="status"></p>
+    <div id="console" hidden>
+      <section class="admin-roster qa-section">
+        <h2>Client & switches</h2>
+        <label for="client">Client</label>
+        <select id="client"></select>
+        <button id="lock" class="button small" type="button">Lock</button>
+        <div id="settings">
+          <form id="switches">
+            <fieldset><legend>Response switches</legend><div id="switch-grid" class="qa-grid"></div></fieldset>
+            <label for="required">Required test parameters (JSON)</label>
+            <p class="qa-help">Use synthetic values only. Each rule names a parameter, its location, and the grants it applies to.</p>
+            <textarea id="required" rows="6" spellcheck="false" placeholder='[{"name":"audience","value":"demo","where":"query","grants":["authorize"]}]'></textarea>
+            <div class="qa-actions">
+              <button class="button small" type="submit">Save switches</button>
+              <button id="reset" class="button small" type="button">Reset switches</button>
+              <button id="expire" class="button small" type="button">Expire current tokens</button>
+            </div>
+            <p class="qa-help" id="expiry"></p>
+          </form>
+        </div>
+      </section>
+      <section class="admin-roster qa-section">
+        <h2>Recent requests</h2>
+        <p class="qa-help">Newest first. The log holds metadata only, with no credential or parameter values.</p>
+        <div class="qa-actions">
+          <button id="reload-log" class="button small" type="button">Refresh log</button>
+          <button id="clear-log" class="button small" type="button">Clear log</button>
+        </div>
+        <div id="log" class="qa-log"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

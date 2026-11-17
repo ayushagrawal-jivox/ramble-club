@@ -1,0 +1,84 @@
+services:
+  - type: web
+    name: ramble-club-storefront
+    runtime: node
+    region: singapore
+    plan: free
+    healthCheckPath: /health
+    buildCommand: npm ci --omit=dev
+    startCommand: sh deploy/render-storefront.sh
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.2"
+      - key: STOREFRONT_DATABASE_URL
+        sync: false
+      - key: PUBLIC_ORIGIN
+        sync: false
+      - key: RAMBLE_AUTH_ORIGIN
+        sync: false
+      - key: QA_BROKER_CALLBACK
+        sync: false
+      - key: ADMIN_PASSWORD
+        generateValue: true
+
+  - type: web
+    name: ramble-club-auth
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./deploy/Keycloak.Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      - key: KC_HOSTNAME
+        fromService:
+          type: web
+          name: ramble-club-storefront
+          envVarKey: RAMBLE_AUTH_ORIGIN
+      - key: PUBLIC_ORIGIN
+        fromService:
+          type: web
+          name: ramble-club-storefront
+          envVarKey: PUBLIC_ORIGIN
+      - key: QA_BROKER_CALLBACK
+        fromService:
+          type: web
+          name: ramble-club-storefront
+          envVarKey: QA_BROKER_CALLBACK
+      - key: KC_HTTP_PORT
+        value: "10000"
+      - key: KC_HTTP_MANAGEMENT_HEALTH_ENABLED
+        value: "false"
+      - key: KC_PROXY_HEADERS
+        value: xforwarded
+      # This QA deployment runs one Keycloak instance with 512 MB of RAM.
+      - key: KC_CACHE
+        value: local
+      - key: JAVA_OPTS_KC_HEAP
+        value: "-Xms64m -Xmx192m"
+      - key: JAVA_OPTS_APPEND
+        value: "-XX:-UseG1GC -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=64m"
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: ramble-admin
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      - key: RAMBLE_BROKER_CLIENT_SECRET
+        generateValue: true
+      - key: RAMBLE_FIXTURE_PASSWORD
+        generateValue: true
+      - key: KC_DB_URL_HOST
+        sync: false
+      - key: KC_DB_URL_PORT
+        value: "5432"
+      - key: KC_DB_URL_DATABASE
+        value: postgres
+      - key: KC_DB_USERNAME
+        sync: false
+      - key: KC_DB_PASSWORD
+        sync: false
+      - key: KC_DB_SCHEMA
+        value: ramble_keycloak
+      - key: KC_DB_POOL_MAX_SIZE
+        value: "8"
+      - key: KC_DB_URL_PROPERTIES
+        value: "?sslmode=verify-full&sslrootcert=/opt/keycloak/conf/supabase-ca.crt"

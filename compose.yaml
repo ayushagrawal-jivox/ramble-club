@@ -1,0 +1,51 @@
+services:
+  storefront:
+    build: .
+    ports:
+      - "127.0.0.1:4180:4180"
+    environment:
+      MEMBERSHIP_ADMIN_SUBJECTS: ${MEMBERSHIP_ADMIN_SUBJECTS:-}
+      SELF_REGISTRATION_ENABLED: ${SELF_REGISTRATION_ENABLED:-false}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      QA_CLIENT_REDIRECTS: ${QA_CLIENT_REDIRECTS:-}
+      PUBLIC_ORIGIN: http://localhost:4180
+      OIDC_ISSUER: http://localhost:8180/realms/ramble-club
+      OIDC_BACKCHANNEL_ISSUER: http://keycloak:8080/realms/ramble-club
+    volumes:
+      - storefront:/data
+    depends_on:
+      - keycloak
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-admin-only
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak-local-only
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/ramble-club-realm.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak-local-only
+    volumes:
+      - keycloak-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  storefront:
+  keycloak-db:

@@ -1,0 +1,406 @@
+{
+  "realm": "ramble-club",
+  "displayName": "Ramble Club",
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "accessTokenLifespan": 300,
+  "loginTheme": "keycloak",
+  "sslRequired": "none",
+  "clientScopes": [
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "first name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "last name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "customer number",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "customer_number",
+            "claim.name": "customer_number",
+            "jsonType.label": "long",
+            "multivalued": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "email",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "loyalty.read",
+      "description": "Read Ramble Club member prices",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "ramble-pricing-audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "Ramble Pricing audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ramble-pricing",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "basic",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline_access",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Offline access"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ramble-storefront",
+      "name": "Ramble Club Storefront",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4180/auth/callback"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "ramble-pricing-audience"
+      ],
+      "optionalClientScopes": [
+        "loyalty.read"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4180/##http://localhost:4180/auth/login",
+        "access.token.lifespan": "60"
+      }
+    },
+    {
+      "clientId": "brandstore-broker",
+      "name": "Brandstore broker (confidential)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5020/oauth/callback/*",
+        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "ramble-pricing-audience"
+      ],
+      "optionalClientScopes": [
+        "loyalty.read",
+        "offline_access"
+      ],
+      "attributes": {
+        "access.token.lifespan": "60"
+      },
+      "secret": "ramble-broker-local-only",
+      "clientAuthenticatorType": "client-secret"
+    },
+    {
+      "clientId": "brandstore-broker-public",
+      "name": "Brandstore broker (public)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5020/oauth/callback/*",
+        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "ramble-pricing-audience"
+      ],
+      "optionalClientScopes": [
+        "loyalty.read",
+        "offline_access"
+      ],
+      "attributes": {
+        "access.token.lifespan": "60",
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "brandstore-broker-recovery",
+      "name": "Brandstore broker (forced refresh recovery)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5020/oauth/callback/*",
+        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "ramble-pricing-audience"
+      ],
+      "optionalClientScopes": [
+        "loyalty.read",
+        "offline_access"
+      ],
+      "attributes": {
+        "access.token.lifespan": "300",
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "a11de000-0000-4000-8000-000000001001",
+      "username": "alice",
+      "firstName": "Alice",
+      "lastName": "Demo",
+      "email": "alice@ramble.example",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ramble-demo-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "offline_access"
+      ],
+      "attributes": {
+        "customer_number": [
+          "1001"
+        ]
+      }
+    },
+    {
+      "id": "a11de000-0000-4000-8000-000000001002",
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Demo",
+      "email": "bob@ramble.example",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ramble-demo-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "offline_access"
+      ],
+      "attributes": {
+        "customer_number": [
+          "1002"
+        ]
+      }
+    },
+    {
+      "id": "a11de000-0000-4000-8000-000000001003",
+      "username": "carol",
+      "firstName": "Carol",
+      "lastName": "Demo",
+      "email": "carol@ramble.example",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ramble-demo-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "offline_access"
+      ],
+      "attributes": {
+        "customer_number": [
+          "9007199254740993"
+        ]
+      }
+    },
+    {
+      "id": "a11de000-0000-4000-8000-000000001004",
+      "username": "dave",
+      "firstName": "Dave",
+      "lastName": "Demo",
+      "emailVerified": false,
+      "enabled": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ramble-demo-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "offline_access"
+      ],
+      "attributes": {
+        "customer_number": [
+          "1004"
+        ]
+      }
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic",
+    "profile",
+    "email",
+    "ramble-pricing-audience"
+  ],
+  "defaultOptionalClientScopes": [
+    "loyalty.read"
+  ],
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "passwordPolicy": "length(12)",
+  "bruteForceProtected": true,
+  "ssoSessionIdleTimeout": 604800,
+  "ssoSessionMaxLifespan": 2592000,
+  "clientSessionIdleTimeout": 0,
+  "clientSessionMaxLifespan": 0,
+  "roles": {
+    "realm": [
+      {
+        "name": "offline_access",
+        "description": "Allow offline refresh tokens"
+      }
+    ]
+  },
+  "scopeMappings": [
+    {
+      "clientScope": "offline_access",
+      "roles": [
+        "offline_access"
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "name": "declarative-user-profile",
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"email\": {}, \"length\": {\"max\": 254}}}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}}, {\"name\": \"customer_number\", \"displayName\": \"Customer number\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false}]}"
+          ]
+        }
+      }
+    ]
+  }
+}

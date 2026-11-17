@@ -1,0 +1,30 @@
+{
+  "contract_format": "contract/1",
+  "feed_type": "product",
+  "base_url": "https://replace-with-ramble-club-host.example",
+  "credential": "user",
+  "user_header": "Authorization",
+  "user_value_format": "Bearer {token}",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/realtime/member-prices",
+    "query": {
+      "item_ids": "{item_id}"
+    }
+  },
+  "fields": [
+    {
+      "column_name": "item_id",
+      "at": "$.data[*].item_id"
+    },
+    {
+      "column_name": "member_price",
+      "at": "$.data[*].member_price",
+      "type": "float"
+    }
+  ],
+  "call_rules": {
+    "max_ids_per_call": 100,
+    "timeout_ms": 3000
+  }
+}

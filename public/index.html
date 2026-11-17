@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ramble Club is a demo outdoor shop for testing sign-in and member pricing.">
+  <title>Ramble Club — Outside feels good</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/shop.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="frame nav">
+      <a class="logo" href="/" aria-label="Ramble Club home"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.25"/><path d="m8 26 8-12 6 8 3-4 7 8M13 26h15M22 12h5m-2.5-2.5v5"/></svg><span>Ramble<span class="club">Club</span></span></a>
+      <span class="demo">Demo storefront</span>
+      <div id="account" class="account"><!-- registration-link --><a class="button small" href="/auth/login">Sign in</a></div>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="frame hero-inner">
+        <div class="hero-text">
+          <p class="eyebrow"><span></span> The weekend collection</p>
+          <h1>Outside<br>feels good<span>.</span></h1>
+          <p>Good gear for slow mornings, steep trails, and taking the long way home.</p>
+          <a href="#collection" class="button light">Explore the gear <span aria-hidden="true">↓</span></a>
+        </div>
+        <svg class="landscape" viewBox="0 0 800 405" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+          <defs><pattern id="paper" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 1h1m2 3h1m1 3h1" stroke="#ebe7d3" opacity=".16"/></pattern></defs>
+          <path fill="#adb28a" d="M0 0h800v405H0z"/>
+          <circle cx="555" cy="150" r="89" fill="#e8b16e"/>
+          <path d="m48 294 92-84 45 43 112-112 67 49 98-120 51 71 58 49 34-20 55 40 143-116v310H48z" fill="#7a8766"/>
+          <path d="m295 246 166-176 53 71 58 49 34-20 54 40 141-116v309H250z" fill="#6a795e"/>
+          <path d="m416 128 46-58 51 71-28-13-17-25-12 31-12-14zM743 142l57-48v41l-18-6-28 23z" fill="#d9dbc0"/>
+          <path d="m0 338 119-51 61 4 91-53 80 65 86-56 104-11 103 55 156-83v197H0z" fill="#506c54"/>
+          <path d="m0 374 177-41 105-22 67 24 94-30 168 17 189-50v133H0z" fill="#345745"/>
+          <path d="M610 405c-15-16-48-28-99-38-43-8-62-17-59-24 4-7 30-14 70-21-46 13-55 23-5 30 80 12 135 31 152 53z" fill="#ccaa79"/>
+          <path fill="#274835" d="m686 347 17-60 17 60h-9l15 28h-46l16-28zm47-21 15-70 17 70h-9l14 31h-45l14-31zm-375 60 17-61 18 61h-10l10 19h-38l12-19zm-40-13 11-46 11 46h-5l9 17h-31l10-17z"/>
+          <path fill="url(#paper)" d="M0 0h800v405H0z"/>
+        </svg>
+      </div>
+    </section>
+    <section class="frame collection" id="collection" aria-labelledby="collection-title">
+      <div class="collection-title">
+        <div><p class="eyebrow">Ramble essentials</p><h2 id="collection-title">The gear shelf</h2></div>
+        <p id="item-count" class="count"></p>
+      </div>
+      <div class="member-strip" id="membership" aria-live="polite">
+        <p><strong>Club pricing</strong> <span>Sign in to see your member prices.</span></p>
+        <a href="/auth/login">Sign in <span aria-hidden="true">↗</span></a>
+      </div>
+      <details class="account-profile" id="account-profile" open hidden>
+        <summary>Your account</summary>
+        <dl id="profile-details"></dl>
+      </details>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <div class="filters" id="filters" aria-label="Filter by category"></div>
+      <div class="product-grid" id="products" aria-live="polite"><p>Loading gear…</p></div>
+      <noscript><p>This demo shop requires JavaScript to display the gear shelf.</p></noscript>
+    </section>
+  </main>
+  <footer><div class="frame footer"><strong>Ramble Club</strong><span>A demo shop. No orders or payments.</span><a href="/feed.csv">Download product feed</a></div></footer>
+</body>
+</html>

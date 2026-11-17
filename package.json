@@ -1,0 +1,21 @@
+{
+  "name": "ramble-club",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.mjs",
+    "dev": "node --watch --disable-warning=ExperimentalWarning src/server.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "test:broker": "node keycloak/verify-broker.mjs",
+    "test:keycloak": "node --disable-warning=ExperimentalWarning keycloak/verify.mjs",
+    "auth:google:local": "node keycloak/configure-google.mjs"
+  },
+  "dependencies": {
+    "jose": "6.2.10",
+    "pg": "8.22.0"
+  }
+}

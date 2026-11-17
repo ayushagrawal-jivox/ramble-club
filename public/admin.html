@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Membership admin · Ramble Club</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/admin.js"></script>
+</head>
+<body>
+  <header class="top"><div class="frame nav">
+    <a class="logo" href="/">Ramble Club</a><span class="demo">Admin</span>
+    <a class="admin-back" href="/">Back to the shop</a>
+  </div></header>
+  <main class="frame admin">
+    <p class="eyebrow">Ramble Club administration</p>
+    <h1>Shopper memberships</h1>
+    <p>Set a tier for a shopper. Their next storefront or pricing API request uses the new discount.</p>
+    <ul id="tier-guide" class="tier-guide" aria-label="Membership discounts"></ul>
+    <section class="admin-roster" aria-labelledby="accounts-title">
+      <h2 id="accounts-title">Accounts</h2>
+      <form id="search-form" role="search">
+        <label for="search">Find a shopper</label>
+        <div class="admin-search"><input id="search" name="q" type="search" placeholder="Name, email, or account ID" maxlength="254">
+        <button class="button small" type="submit">Search</button></div>
+      </form>
+      <div id="accounts" aria-busy="true"></div>
+      <p id="admin-status" role="status">Loading shoppers…</p>
+      <div class="admin-pager" id="pager" hidden>
+        <button id="prev" class="button small" type="button">Previous</button>
+        <span id="page-number"></span>
+        <button id="next" class="button small" type="button">Next</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
