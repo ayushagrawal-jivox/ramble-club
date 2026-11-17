@@ -127,6 +127,8 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
       if ((method === 'GET' || method === 'HEAD') && assets.has(route)) {
         const { body, type } = assets.get(route);
         if (route === '/qa.js' && !qa) return error(404, 'not_found', 'This page does not exist.');
+        // The shop's sign-out forms need the browser to send the same-origin Origin header.
+        if (route === '/') res.setHeader('Referrer-Policy', 'same-origin');
         return send(200, route === '/' ? home : body, type);
       }
       if (method === 'GET' && route === '/health') return send(200, { status: 'ok' });

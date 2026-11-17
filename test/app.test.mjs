@@ -86,7 +86,9 @@ const bearer = token => ({ authorization: 'Bearer ' + token });
 test('public catalog and CSV contain no member prices', async t => {
   const app = createApp({ origin, issuer, database: ':memory:' });
   t.after(app.close);
-  assert.match((await request(app, '/')).body.toString(), /Ramble Club/);
+  const home = await request(app, '/');
+  assert.match(home.body.toString(), /Ramble Club/);
+  assert.equal(home.headers['referrer-policy'], 'same-origin');
   const response = await request(app, '/api/catalog');
   assert.equal(response.json().items.length, 20);
   assert.equal(response.json().shopper, null);
@@ -153,6 +155,7 @@ test('storefront binds login to the browser, refreshes once, persists a session 
   assert.equal(prices[0].json().shopper.name, 'Alice');
   assert.deepEqual(prices[0].json(), prices[1].json());
   assert.equal((await request(restarted, '/auth/logout', { method: 'POST', headers })).status, 403);
+  assert.equal((await request(restarted, '/auth/logout', { method: 'POST', headers: { ...headers, origin: 'null' } })).status, 403);
   assert.equal((await request(restarted, '/auth/logout', { method: 'POST', headers: { ...headers, origin } })).status, 303);
   assert.equal((await request(restarted, '/api/catalog', { headers })).json().shopper, null);
 });
