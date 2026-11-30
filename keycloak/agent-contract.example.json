@@ -1,7 +1,7 @@
 {
   "contract_format": "contract/1",
   "feed_type": "product",
-  "base_url": "https://replace-with-ramble-club-host.example",
+  "base_url": "https://ramble-club-storefront.onrender.com",
   "credential": "user",
   "user_header": "Authorization",
   "user_value_format": "Bearer {token}",
@@ -12,23 +12,45 @@
       "item_ids": "{item_id}"
     }
   },
+  "response": {
+    "status": "success",
+    "generated_at": "2026-11-30T00:00:00.000Z",
+    "data": [
+      {
+        "item_id": "SKU-1001",
+        "member_price": 89.1,
+        "currency": "USD"
+      }
+    ],
+    "errors": []
+  },
   "fields": [
     {
       "column_name": "item_id",
-      "at": "$.data[*].item_id"
+      "at": "$.data[*].item_id",
+      "type": "string",
+      "default_value": ""
     },
     {
-      "column_name": "member_price",
+      "column_name": "current_price",
       "at": "$.data[*].member_price",
-      "type": "float"
+      "type": "float",
+      "default_value": ""
     },
     {
       "column_name": "currency",
-      "at": "$.data[*].currency"
+      "at": "$.data[*].currency",
+      "type": "string",
+      "default_value": "USD"
     }
   ],
   "call_rules": {
     "max_ids_per_call": 100,
-    "timeout_ms": 3000
+    "timeout_ms": 3000,
+    "retries": 0,
+    "response_must_be_no_store": true
+  },
+  "sample_request": {
+    "item_ids": "SKU-1001,SKU-1002"
   }
 }

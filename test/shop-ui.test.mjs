@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
+import { shapes } from '../public/art.js';
 
 class Element {
   children = []; textContent = ''; hidden = false;
@@ -26,8 +27,10 @@ test('shop clears old identity/prices on tab change and ignores late responses f
   node('account').append(element('a'));
   const document = { visibilityState: 'visible', getElementById: node, createElement: element,
     createElementNS: (_, tag) => element(tag), addEventListener: add };
-  runInNewContext(readFileSync(new URL('../public/shop.js', import.meta.url), 'utf8'), {
-    document, window: { addEventListener: add }, location: { href: 'https://shop.example/', reload() {} },
+  // shop.js is a module; run it as a script with its one import supplied.
+  const source = readFileSync(new URL('../public/shop.js', import.meta.url), 'utf8').replace("import { shapes } from './art.js';", '');
+  runInNewContext(source, {
+    shapes, document, window: { addEventListener: add }, location: { href: 'https://shop.example/', reload() {} },
     history: { replaceState() {} }, URL, Intl, fetch: () => new Promise(resolve => calls.push(resolve)),
   });
   const reply = (resolve, name, tier = 'Gold') => resolve({ ok: true, json: async () => ({ items: [],

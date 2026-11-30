@@ -47,8 +47,8 @@ export function pricesFor(tier, ids) {
   return { status: 'success', generated_at: new Date().toISOString(), data, errors };
 }
 
-export function feed() {
-  return ['item_id,name,category,price,currency,in_stock', ...catalog.map(item =>
-    [item.id, item.name, item.category, (item.cents / 100).toFixed(2), item.currency, item.inStock].join(',')
+export function feed(origin) {
+  return ['item_id,name,category,price,currency,in_stock,product_image', ...catalog.map(item =>
+    [item.id, item.name, item.category, (item.cents / 100).toFixed(2), item.currency, item.inStock, origin + '/images/' + item.id + '.svg'].join(',')
   )].join('\r\n') + '\r\n';
 }

@@ -5,11 +5,13 @@ import { makeOidc, memberScope, random, same } from './oidc.mjs';
 import { openStore } from './store.mjs';
 import { createQa, validateSettings, switchOptions } from './qa.mjs';
 import { catalog, feed, pricesFor, shoppers, tiers } from './catalog.mjs';
+import { artSvg } from '../public/art.js';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/shop.js', ['shop.js', 'text/javascript; charset=utf-8']],
+  ['/art.js', ['art.js', 'text/javascript; charset=utf-8']],
   ['/admin.js', ['admin.js', 'text/javascript; charset=utf-8']],
   ['/qa-login.js', ['qa-login.js', 'text/javascript; charset=utf-8']],
   ['/qa-result.js', ['qa-result.js', 'text/javascript; charset=utf-8']],
@@ -304,7 +306,12 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
       }
       if (method === 'GET' && route === '/feed.csv') {
         res.setHeader('Content-Disposition', 'attachment; filename="ramble-club-products.csv"');
-        return send(200, feed(), 'text/csv; charset=utf-8');
+        return send(200, feed(origin), 'text/csv; charset=utf-8');
+      }
+      const image = /^\/images\/([^/]+)\.svg$/.exec(route);
+      if ((method === 'GET' || method === 'HEAD') && image) {
+        const item = catalog.find(entry => entry.id === image[1]);
+        return item ? send(200, artSvg(item), 'image/svg+xml') : error(404, 'not_found', 'This image does not exist.');
       }
       const loyaltyRoute = /^\/api\/v1\/customers\/([^/]+)\/loyalty$/.exec(route);
       const isProfile = route === '/api/v1/me';
@@ -358,7 +365,6 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
         }
         if (loyaltyRoute) return await respond({ points: shoppers.get(claims.sub)?.points ?? 0,
           tier: shopper.tier?.toLowerCase() ?? 'standard' });
-        if (!shopper.tier) return await bad(403, 'not_a_member', 'This account does not have club pricing.');
         const body = method === 'POST' ? await jsonBody(req) : null;
         if (details && body && typeof body === 'object' && !Array.isArray(body)) details.bodyNames = Object.keys(body).sort().slice(0, 100);
         const ids = method === 'GET' ? url.searchParams.get('item_ids')?.split(',').map(id => id.trim()) : body?.items;
@@ -367,7 +373,8 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
             || tokens.some(id => typeof id !== 'string' || !sku.test(id))) {
           return await bad(400, 'invalid_request', 'Send 1 to 100 valid item IDs.');
         }
-        return await respond(pricesFor(shopper.tier, tokens));
+        // Standard shoppers get retail (0% off), so a brand agent always has a price to show.
+        return await respond(pricesFor(shopper.tier ?? 'Standard', tokens));
       }
       return error(404, 'not_found', 'This page does not exist.');
     } catch {

@@ -11,6 +11,7 @@
     "dev": "node --watch --disable-warning=ExperimentalWarning src/server.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test",
     "test:broker": "node keycloak/verify-broker.mjs",
+    "contract:register": "node keycloak/register-contract.mjs",
     "test:keycloak": "node --disable-warning=ExperimentalWarning keycloak/verify.mjs",
     "auth:google:local": "node keycloak/configure-google.mjs"
   },

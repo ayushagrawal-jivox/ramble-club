@@ -43,7 +43,7 @@ For local testing only, you can give the seeded Alice account admin access by ru
 MEMBERSHIP_ADMIN_SUBJECTS=a11de000-0000-4000-8000-000000001001 docker compose up --build -d
 ```
 
-Sign in and open **Manage memberships** under **Your account** (or go directly to `/admin`). Find a shopper by name, email or account ID, choose **Standard** (0%), **Silver** (5%) or **Gold** (10%), and select **Save tier**. A shopper appears after their first successful storefront sign-in or authorized brand API request. The change is stored in the storefront database and takes effect on the shopper's next storefront or pricing API request, even with an existing session. Standard shoppers get retail prices and the member pricing endpoint returns `not_a_member`.
+Sign in and open **Manage memberships** under **Your account** (or go directly to `/admin`). Find a shopper by name, email or account ID, choose **Standard** (0%), **Silver** (5%) or **Gold** (10%), and select **Save tier**. A shopper appears after their first successful storefront sign-in or authorized brand API request. The change is stored in the storefront database and takes effect on the shopper's next storefront or pricing API request, even with an existing session. Standard shoppers get retail prices, in the storefront and from the member pricing endpoint.
 
 ### Enable Google sign-in
 
@@ -69,12 +69,13 @@ The automated app tests exercise the real JWT verification code using a simulate
 ## Integration handoff
 
 - **Discovery:** `<idp-origin>/realms/ramble-club/.well-known/openid-configuration`.
-- **Catalog:** `GET <storefront-origin>/feed.csv`. It contains 20 stable SKUs and retail prices only.
+- **Catalog:** `GET <storefront-origin>/feed.csv`. It contains 20 stable SKUs, retail prices only, and a `product_image` URL per SKU (`/images/{sku}.svg`, the shop's own art).
 - **Current shopper:** `GET /api/v1/me` with a Keycloak access token for the pricing API and `loyalty.read`. Returns `{ "customer": { "id", "name", "email", "tier" } }` for the token subject.
-- **Member pricing:** `GET /api/v1/realtime/member-prices?item_ids=SKU-1001,SKU-1002` or `POST` JSON `{"items":[{"item_id":"SKU-1001"}]}`. The API accepts up to 100 IDs and a Keycloak access token in `Authorization: Bearer <token>` or `X-Brand-Token`. It returns `invalid_token` (401), `insufficient_scope` (403), or `not_a_member` (403). Unknown SKUs are reported in `errors[]` with `error_id`; successful items retain `item_id`.
+- **Member pricing:** `GET /api/v1/realtime/member-prices?item_ids=SKU-1001,SKU-1002` or `POST` JSON `{"items":[{"item_id":"SKU-1001"}]}`. The API accepts up to 100 IDs and a Keycloak access token in `Authorization: Bearer <token>` or `X-Brand-Token`. Each item has `member_price` and `currency`; Standard shoppers get the retail price. It returns `invalid_token` (401) or `insufficient_scope` (403). Unknown SKUs are reported in `errors[]` with `error_id`; successful items retain `item_id`.
 - **Lookups:** `GET /api/v1/customers/{customerId}/loyalty` returns the matching account's points and current tier. Use the string ID returned by `/me`; another customer's ID returns 403. `GET /api/v1/me/large` adds a 20 KiB `payload`; extract this field explicitly to test the broker's 16 KiB stored-context limit.
 - **Fixtures:** Dave has no email claim. Carol's `customer_number` is the raw JSON number `9007199254740993`. Inspect raw JWT payloads or userinfo text to check it exactly. Normal account identity still uses the string `sub`.
-- **Real-time mapping:** [Example agent contract](keycloak/agent-contract.example.json). Set the HTTPS storefront origin before use.
+- **Real-time mapping:** [Agent contract](keycloak/agent-contract.example.json) for a Brandstore Real Time Agent on the user's login. It fills `current_price` with the member price and `currency`, so bind both (the builder's Price component) and nothing else to the agent. Its `base_url` is the hosted storefront.
+- **Register the contract:** create the Real Time Agent with no token in the Multi Source Wizard, then run `DATA_MCP_URL=<agent's MCP URL> AGENT_ACCESS_KEY=<agent's access key> BROKER_CALLBACK=<QA_BROKER_CALLBACK> RAMBLE_FIXTURE_PASSWORD=<fixture password> npm run contract:register`. It signs in as `alice` (`TEST_SHOPPER` to change) for the token the data MCP's verification call needs, never prints it, then submits and activates the contract. To test only the sign-in and pricing call, without the data MCP, run `npm run contract:register -- --check-only` (note the `--`). Redeploy the storefront first, so the hosted API returns `currency`.
 
 ### Brandstore builder values
 

@@ -94,11 +94,17 @@ test('public catalog and CSV contain no member prices', async t => {
   assert.equal(response.json().shopper, null);
   assert.ok(!Object.hasOwn(response.json(), 'memberPrices'));
   const csv = (await request(app, '/feed.csv')).body;
-  assert.match(csv, /SKU-1001,Daybreak Pack,Carry,99.00,USD,true/);
+  assert.match(csv, /SKU-1001,Daybreak Pack,Carry,99.00,USD,true,http:\/\/localhost:4180\/images\/SKU-1001.svg/);
   assert.doesNotMatch(csv, /member_price/);
+  const image = await request(app, '/images/SKU-1001.svg');
+  assert.equal(image.status, 200);
+  assert.equal(image.headers['content-type'], 'image/svg+xml');
+  assert.match(image.body, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"[^>]*color="#5d755f"><rect [^>]*fill="#e4e9dc"\/><path /);
+  assert.equal((await request(app, '/images/SKU-9999.svg')).status, 404);
+  assert.match((await request(app, '/art.js')).body.toString(), /export const shapes/);
   assert.equal((await request(app, lookup)).status, 401);
 });
-test('pricing verifies JWT, audience, scope, membership and the GET/POST contracts', async t => {
+test('pricing verifies JWT, audience, scope, tier and the GET/POST contracts', async t => {
   fakeProvider(t);
   const app = createApp({ origin, issuer, database: ':memory:' });
   t.after(app.close);
@@ -108,6 +114,9 @@ test('pricing verifies JWT, audience, scope, membership and the GET/POST contrac
   assert.equal(first.headers['cache-control'], 'no-store');
   assert.equal(first.json().data[0].member_price, 89.1);
   assert.equal(first.json().data[0].currency, 'USD');
+  const standard = await request(app, lookup, { headers: bearer(await mint(bob)) });
+  assert.equal(standard.status, 200);
+  assert.equal(standard.json().data[0].member_price, 99);
   assert.equal(first.json().errors[0].error_code, 'not_found');
   assert.equal(first.json().errors[0].error_id, 'missing');
   assert.equal(Object.hasOwn(first.json().errors[0], 'item_id'), false);
@@ -117,7 +126,6 @@ test('pricing verifies JWT, audience, scope, membership and the GET/POST contrac
   });
   assert.equal(second.json().data[0].member_price, 94.05);
   const cases = [
-    [await mint(bob), 403, 'not_a_member'],
     [await mint(alice, { scope: 'openid' }), 403, 'insufficient_scope'],
     [await mint(alice, { aud: 'other' }), 401, 'invalid_token'],
     [await mint(alice, { exp: '1s ago' }), 401, 'invalid_token'],
@@ -241,7 +249,7 @@ test('only an allowed administrator can change a tier, and pricing reads the per
   const found = (await request(app, roster + '?q=QA%40EXAMPLE.TEST', { headers: admin })).json();
   assert.deepEqual(found.tiers, { Standard: 0, Silver: 5, Gold: 10 });
   assert.deepEqual(found.accounts.map(row => [row.subject, row.tier]), [[target, 'Standard']]);
-  assert.equal((await request(app, lookup, { headers: token })).status, 403);
+  assert.equal((await request(app, lookup, { headers: token })).json().data[0].member_price, 99);
 
   for (const [tier, price] of [['Silver', 94.05], ['Gold', 89.10]]) {
     const saved = await update(updateHeaders, tier);
@@ -254,7 +262,7 @@ test('only an allowed administrator can change a tier, and pricing reads the per
   app = createApp(settings);
   assert.equal((await request(app, '/api/catalog', { headers: shopper })).json().shopper.tier, 'Gold');
   assert.equal((await update(updateHeaders, 'Standard')).status, 200);
-  assert.equal((await request(app, lookup, { headers: token })).json().error, 'not_a_member');
+  assert.equal((await request(app, lookup, { headers: token })).json().data[0].member_price, 99);
   assert.equal(Object.hasOwn((await request(app, '/api/catalog', { headers: shopper })).json(), 'memberPrices'), false);
   assert.equal((await request(app, '/api/catalog', { headers: admin })).json().shopper.tier, 'Gold');
   assert.equal((await request(app, '/api/catalog')).json().items[0].cents, 9900);
