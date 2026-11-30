@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login tester · Ramble Club</title><link rel="stylesheet" href="/style.css"><script defer src="/qa-login.js"></script></head>
+<body><header class="top"><div class="frame nav"><a class="logo" href="/">Ramble Club</a><a href="/qa">Simulator & callbacks</a></div></header>
+<main class="frame admin"><p class="eyebrow">Ramble Club QA</p><h1>Test a real login</h1>
+<p>This tests Keycloak and the brand APIs. Run Brandstore’s Test login as well to verify the broker end to end.</p>
+<form id="unlock" class="admin-roster qa-section"><label for="password">QA admin password</label><input id="password" type="password" autocomplete="off" required><button class="button small">Unlock</button></form>
+<p id="status" role="status"></p>
+<div id="console" hidden>
+<button id="lock" class="button small" type="button">Lock</button>
+<section class="admin-roster qa-section"><h2>One-time Keycloak setup</h2>
+<p>For every client you test, add this exact URL to both <strong>Valid Redirect URIs</strong> and <strong>Valid post logout redirect URIs</strong> in Keycloak. Keep existing broker callbacks.</p><code id="callback"></code>
+<p>The proxy already permits this tester callback. Broker callbacks are managed separately on the simulator page.</p></section>
+<form id="login" class="admin-roster qa-section" autocomplete="off"><h2>Login options</h2><div class="qa-grid">
+<label>Client<select id="client"></select></label>
+<label>Endpoint mode<select id="mode"><option value="proxy">Proxy — applies QA switches</option><option value="direct">Direct Keycloak — baseline</option></select></label>
+<label>Client authentication<select id="auth"><option value="basic">Secret in Basic header</option><option value="post">Secret in form body</option><option value="none">Public client — no secret</option></select></label>
+<label>Client secret<input id="secret" type="password" autocomplete="off"></label>
+<label>Sign-in provider<select id="provider"><option value="default">Keycloak — password or provider choice</option><option value="google">Google</option></select></label>
+<label>Existing session<select id="prompt"><option value="login">Request a fresh sign-in</option><option value="sso">Allow existing SSO</option></select></label>
+<label><input id="pkce" type="checkbox" checked> Use PKCE S256</label>
+<label><input id="offline" type="checkbox"> Request offline_access</label>
+<label><input id="separate-refresh" type="checkbox"> Use separate /oauth/refresh (proxy)</label></div>
+<details><summary>Additional test parameters</summary><p>Use the same rule format as the simulator’s required parameters. Values are sent only to this configured brand.</p><textarea id="parameters" rows="4" spellcheck="false">[]</textarea></details>
+<p>Scopes: openid profile email loyalty.read. Test credentials expire after 30 minutes and are never included in the results.</p>
+<p>Fresh sign-in may ask for the current Keycloak account’s password again. To test a different person, sign out of the test session before starting another login.</p>
+<button class="button small" type="submit">Start login in a new window</button></form>
+<section id="run" class="admin-roster qa-section" hidden><h2>Test results</h2><p id="run-summary"></p><pre id="profile"></pre>
+<div class="qa-actions"><button id="reload" class="button small">Refresh results</button><button id="checks" class="button small">Run API checks</button><button id="refresh" class="button small">Refresh token & check APIs</button><button id="logout" class="button small">Sign out of test session</button><button id="clear" class="button small">Clear test credentials</button></div>
+<p>After signing out, repeat with “Allow existing SSO” to check whether Keycloak asks you to sign in. Google may retain its own separate session.</p>
+<ol id="steps"></ol><h3>Pricing contract checks</h3><ul id="contract-checks"></ul><pre id="prices"></pre>
+</section><section class="admin-roster qa-section"><h2>User-token contract</h2><button id="contract" class="button small">Show contract JSON</button><pre id="contract-json"></pre></section>
+</div></main></body></html>

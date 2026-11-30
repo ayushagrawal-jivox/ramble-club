@@ -22,7 +22,7 @@ const items = [
 ];
 
 export const catalog = items.map(([name, category, cents, art, color, description], index) => ({
-  id: 'SKU-' + (1001 + index), name, category, cents, art, color, description, inStock: index !== 19,
+  id: 'SKU-' + (1001 + index), name, category, cents, currency: 'USD', art, color, description, inStock: index !== 19,
 }));
 const byId = new Map(catalog.map(item => [item.id, item]));
 export const tiers = Object.freeze({ Standard: 0, Silver: 5, Gold: 10 });
@@ -42,13 +42,13 @@ export function pricesFor(tier, ids) {
       continue;
     }
     const memberPrice = Math.round(item.cents * (100 - tiers[tier]) / 100) / 100;
-    data.push({ item_id: id, member_price: memberPrice, points_earned: Math.floor(memberPrice), in_stock: item.inStock });
+    data.push({ item_id: id, member_price: memberPrice, currency: item.currency, points_earned: Math.floor(memberPrice), in_stock: item.inStock });
   }
   return { status: 'success', generated_at: new Date().toISOString(), data, errors };
 }
 
 export function feed() {
   return ['item_id,name,category,price,currency,in_stock', ...catalog.map(item =>
-    [item.id, item.name, item.category, (item.cents / 100).toFixed(2), 'USD', item.inStock].join(',')
+    [item.id, item.name, item.category, (item.cents / 100).toFixed(2), item.currency, item.inStock].join(',')
   )].join('\r\n') + '\r\n';
 }

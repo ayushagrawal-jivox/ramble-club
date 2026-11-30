@@ -21,6 +21,10 @@
       "column_name": "member_price",
       "at": "$.data[*].member_price",
       "type": "float"
+    },
+    {
+      "column_name": "currency",
+      "at": "$.data[*].currency"
     }
   ],
   "call_rules": {

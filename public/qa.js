@@ -21,6 +21,7 @@ async function api(path, method = 'GET', body) {
 
 function paintConfig(config) {
   const values = config.switches ?? {};
+  $('switch-deadline').textContent = config.expiresAt ? (config.expired ? 'Switches expired at ' : 'Switches expire at ') + new Date(config.expiresAt).toLocaleString() : 'No automatic expiry on this saved configuration.';
   $('switch-grid').replaceChildren(...Object.entries(switches).map(([key, variants]) => {
     const row = el('label', key.replaceAll('_', ' '));
     const select = el('select');
@@ -56,7 +57,13 @@ async function log() {
 
 async function refresh() {
   $('settings').hidden = client() === shared;
-  if (client() !== shared) paintConfig(await api(url('config')));
+  if (client() !== shared) {
+    paintConfig(await api(url('config')));
+    const callbacks = await api(url('callbacks'));
+    $('callback-urls').value = callbacks.urls.join('\n');
+    $('callback-origins').textContent = 'Approved broker origins: ' + callbacks.approvedOrigins.join(', ');
+    $('callback-status').textContent = '';
+  }
   await log();
 }
 async function run(action, success = '') {
@@ -112,7 +119,7 @@ $('switches').addEventListener('submit', event => {
     let required;
     try { required = JSON.parse($('required').value || '[]'); }
     catch { throw new Error('Required parameters must be valid JSON.'); }
-    paintConfig(await api(url('config'), 'PUT', { switches: config, required }));
+    paintConfig(await api(url('config'), 'PUT', { switches: config, required, durationMinutes: Number($('duration').value) }));
   }, 'Switches saved.');
 });
 $('reset').addEventListener('click', () => run(async () => paintConfig(await api(url('config'), 'DELETE')), 'Switches reset.'));
@@ -121,3 +128,13 @@ $('reload-log').addEventListener('click', () => run(log));
 $('clear-log').addEventListener('click', () => run(async () => { await api(url('log'), 'DELETE'); await log(); }, 'Request log cleared.'));
 window.addEventListener('pagehide', () => { password = ''; });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+$('callbacks').addEventListener('submit', event => {
+  event.preventDefault();
+  run(async () => {
+    const urls = $('callback-urls').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const saved = await api(url('callbacks'), 'PUT', { urls });
+    $('callback-urls').value = saved.urls.join('\n');
+    $('callback-status').textContent = 'Proxy allowlist saved. Keycloak is not changed automatically: register these exact URLs there too. No Render redeploy is needed.';
+  });
+});

@@ -259,3 +259,45 @@ test('request logs keep newest 200 per client and never persist request credenti
   f.qa.store.clear(client);
   assert.deepEqual(await f.qa.store.list(client), []);
 });
+
+test('a failed or stalled log write cannot replace or delay an upstream token response', async t => {
+  const f = generate(t);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  t.mock.method(console, 'error', () => {});
+  f.qa.store.log = async () => { await pending; throw new Error('log storage unavailable'); };
+  const result = await Promise.race([f.token(), new Promise((_, reject) => setTimeout(() => reject(new Error('OAuth waited for logging')), 100))]);
+  assert.equal(result.status, 200);
+  assert.deepEqual(parse(result), standard);
+  release(); await f.qa.flushLogs();
+});
+
+test('callback changes apply immediately, reject unapproved origins and survive switch reset', async t => {
+  const f = generate(t);
+  const first = 'http://localhost:5020/oauth/callback/app-one';
+  const second = 'http://localhost:5020/oauth/callback/app-two';
+  await f.qa.store.saveCallbacks(client, f.qa.validateCallbacks([first, second]));
+  assert.equal((await f.authorize({ redirect_uri: first })).status, 302);
+  assert.equal((await f.authorize({ redirect_uri: second })).status, 302);
+  assert.equal((await f.authorize({ redirect_uri: callback })).status, 400);
+  await f.qa.store.reset(client);
+  assert.deepEqual(await f.qa.callbacks(client), [first, second]);
+  await f.qa.store.saveCallbacks(client, [second]);
+  assert.equal((await f.authorize({ redirect_uri: first })).status, 400);
+  for (const value of ['https://evil.example/oauth/callback/app', first + '?x=1', first + '#hash', 'http://localhost:5020/oauth/callback/*', 'http://x@localhost:5020/oauth/callback/app']) {
+    assert.throws(() => f.qa.validateCallbacks([value]));
+  }
+  assert.equal((await f.authorize({ redirect_uri: origin + '/qa/oauth/callback' })).status, 302);
+});
+
+test('expired switches stop applying without removing expire-now cutoff or callbacks', async t => {
+  const f = generate(t);
+  await f.qa.store.save(client, { switches: { token_error: 'invalid_grant' }, required: [], expiresAt: 99999 });
+  await f.qa.expire(client);
+  assert.equal((await f.token()).status, 200);
+  assert.equal((await f.qa.settings(client)).expired, true);
+  assert.equal((await f.qa.apiFault(client, { iat: 99 })).code, 'invalid_token');
+  assert.throws(() => validateSettings({ durationMinutes: 0 }));
+  assert.throws(() => validateSettings({ durationMinutes: 1441 }));
+  assert.ok(validateSettings({ durationMinutes: 1 }).expiresAt > Date.now());
+});

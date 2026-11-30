@@ -6,7 +6,8 @@ const issuer = process.env.OIDC_ISSUER ?? 'http://localhost:8180/realms/ramble-c
 const clientSecret = process.env.BROKER_TEST_SECRET ?? 'ramble-broker-local-only';
 const proxy = process.argv.includes('--proxy');
 const discovery = proxy ? storefront + '/.well-known/openid-configuration' : issuer + '/.well-known/openid-configuration';
-const callback = 'http://localhost:5020/oauth/callback/ramble-test';
+const callback = process.env.BROKER_TEST_CALLBACK ?? 'http://localhost:5020/oauth/callback/ramble-test';
+const fixturePassword = process.env.BROKER_TEST_PASSWORD ?? 'ramble-demo-local';
 const fetchManual = (url, init) => fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(8000) });
 const doc = await fetchManual(discovery).then(response => response.json());
 assert.equal(doc.issuer, issuer);
@@ -38,7 +39,7 @@ async function exchange({ method, username = 'alice', scope = 'openid profile em
   const accepted = await fetchManual(submit, {
     method: 'POST',
     headers: { cookie: page.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ') },
-    body: new URLSearchParams({ username, password: 'ramble-demo-local', credentialId: '' }),
+    body: new URLSearchParams({ username, password: fixturePassword, credentialId: '' }),
   });
   assert.equal(accepted.status, 302, 'Expected callback without following it');
   const redirect = new URL(accepted.headers.get('location'));
@@ -72,7 +73,9 @@ for (const method of ['basic', 'post', 'none']) {
     headers: { authorization: 'Bearer ' + tokens.access_token },
   });
   assert.equal(priced.status, 200);
-  assert.equal((await priced.json()).data[0].member_price, 89.10);
+  const [price] = (await priced.json()).data;
+  assert.equal(price.member_price, 89.10);
+  assert.equal(price.currency, 'USD');
   if (method === 'none') assert.equal(JSON.parse(raw(tokens.refresh_token)).typ, 'Offline');
   const refreshed = await grant({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token },
     proxy ? storefront + '/oauth/refresh' : doc.token_endpoint);

@@ -5,7 +5,7 @@ import { random, same } from './oidc.mjs';
 const realm = JSON.parse(readFileSync(new URL('../keycloak/realm.json', import.meta.url)));
 export const defaultQaClients = Object.fromEntries(realm.clients
   .filter(client => client.clientId.startsWith('brandstore-broker'))
-  .map(client => [client.clientId, client.redirectUris]));
+  .map(client => [client.clientId, client.redirectUris.filter(url => !url.endsWith('/qa/oauth/callback'))]));
 const boolean = Object.freeze([true]);
 export const switchOptions = {
   login_error: ['access_denied', 'temporarily_unavailable', 'server_error'],
@@ -28,6 +28,7 @@ export const switchOptions = {
   api_scope: boolean,
   api_slow: boolean,
   api_cacheable: boolean,
+  api_response: ['wrong_type', 'duplicate_id', 'missing_id', 'extra_id', 'empty_data', 'not_json'],
   lookup_error: boolean,
 };
 const knownErrors = new Set(['access_denied', 'temporarily_unavailable', 'server_error', 'invalid_request',
@@ -64,7 +65,11 @@ export function validateSettings(value) {
   });
   const locations = clean.flatMap(rule => rule.grants.map(grant => [grant, rule.where, rule.name].join(':')));
   if (new Set(locations).size !== locations.length) throw new Error('Duplicate required parameter for a grant.');
-  return { switches, required: clean };
+  if (value.durationMinutes !== undefined && (!Number.isInteger(value.durationMinutes) || value.durationMinutes < 1 || value.durationMinutes > 1440)) {
+    throw new Error('Switch duration must be 1 to 1440 minutes.');
+  }
+  return { switches, required: clean, ...(value.durationMinutes !== undefined
+    ? { expiresAt: Date.now() + value.durationMinutes * 60000 } : {}) };
 }
 const names = params => [...new Set(params.keys())].sort().slice(0, 100);
 const cleanError = code => knownErrors.has(code) ? code : null;
@@ -121,14 +126,39 @@ export function createQa({ origin, issuer, backchannelIssuer = issuer, clients =
   const registry = new Map(Object.entries(clients));
   const pending = new Map();
   const endpoint = name => backchannelIssuer + '/protocol/openid-connect/' + name;
-  const settings = client => store.config(client);
+  const settings = async client => {
+    const config = await store.config(client);
+    return config.expiresAt && config.expiresAt <= clock() ? { ...config, switches: {}, required: [], expired: true } : config;
+  };
   const validClient = id => registry.has(id);
   const authorizeAdmin = value => same(/^Bearer (.+)$/.exec(value ?? '')?.[1], password);
+  // Logging must never delay or replace an OAuth response after a code was consumed.
+  let logTail = Promise.resolve(), queued = 0;
   const log = (client, details, status, code, applied = []) => {
-    return store.log(validClient(client) ? client : shared, {
-      time: new Date(clock()).toISOString(), ...details, status, error: cleanError(code), applied,
-    });
+    if (queued >= 1000) return Promise.resolve();
+    queued++;
+    const entry = { time: new Date(clock()).toISOString(), ...details, status, error: cleanError(code), applied };
+    logTail = logTail.then(() => store.log(validClient(client) ? client : shared, entry))
+      .catch(() => console.error('QA request log write failed.'))
+      .finally(() => { queued--; });
+    return logTail;
   };
+  const callbacks = client => store.callbacks(client, registry.get(client));
+  const testCallback = origin + '/qa/oauth/callback';
+  const callbackOrigins = [...new Set([...registry.values()].flat().map(url => new URL(url).origin))];
+  function validateCallbacks(value) {
+    if (!Array.isArray(value) || value.length > 100) throw new Error('Provide at most 100 exact callback URLs.');
+    return [...new Set(value.map(raw => {
+      let url;
+      try { url = new URL(raw); } catch { throw new Error('Invalid callback URL.'); }
+      if (typeof raw !== 'string' || raw !== url.href || raw.length > 2048 || url.username || url.password || url.search || url.hash
+          || !callbackOrigins.includes(url.origin) || !/^\/oauth\/callback\/[A-Za-z0-9_-]{1,128}$/.test(url.pathname)
+          || !(url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === 'localhost'))) {
+        throw new Error('Use an exact callback on an approved broker origin, ending in /oauth/callback/<appId>.');
+      }
+      return raw;
+    }))];
+  }
   const metadata = (req, url, overrides = {}) => ({ endpoint: url.pathname, grantType: null,
     auth: /^Bearer /i.test(req.headers.authorization ?? '') || req.headers['x-brand-token'] ? 'bearer' : 'none',
     pkce: false, queryNames: names(url.searchParams), bodyNames: [], headerNames: Object.keys(req.headers).sort().slice(0, 100),
@@ -171,7 +201,7 @@ export function createQa({ origin, issuer, backchannelIssuer = issuer, clients =
 
   async function proxy(req, url, signal) {
     let client, details = metadata(req, url);
-    const done = async result => { await log(client, details, result.status, result.code, result.applied); return result; };
+    const done = result => { void log(client, details, result.status, result.code, result.applied); return result; };
     if (url.pathname === '/.well-known/openid-configuration') {
       if (req.method !== 'GET') return done(authError(405, 'method_not_allowed'));
       const discovery = await upstream(backchannelIssuer + '/.well-known/openid-configuration');
@@ -197,7 +227,7 @@ export function createQa({ origin, issuer, backchannelIssuer = issuer, clients =
         return redirected(location.href, applied, code);
       };
       if (!validClient(client) || query.getAll('redirect_uri').length !== 1
-          || !allowedCallback(query.get('redirect_uri'), registry.get(client))) {
+          || !(query.get('redirect_uri') === testCallback || allowedCallback(query.get('redirect_uri'), await callbacks(client)))) {
         return done(authError(400, 'invalid_request'));
       }
       const required = enforce(config, 'authorize', query, new URLSearchParams(), {});
@@ -340,9 +370,10 @@ export function createQa({ origin, issuer, backchannelIssuer = issuer, clients =
     if (sw.api_not_eligible) return failed(403, 'not_a_member', 'api_not_eligible');
     if (sw.api_scope) return failed(403, 'insufficient_scope', 'api_scope');
     if (isLookup && sw.lookup_error) return failed(500, 'server_error', 'lookup_error');
-    return { applied };
+    return { applied, ...(sw.api_response ? { response: sw.api_response } : {}) };
   }
 
   return { registry, settings, store, proxy, apiFault, metadata, log, resolveToken, authorizeAdmin, validClient,
+    callbacks, validateCallbacks, callbackOrigins, testCallback, flushLogs: () => logTail,
     expire: client => store.expire(client, Math.floor(clock() / 1000)), shared };
 }

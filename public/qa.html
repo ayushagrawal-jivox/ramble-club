@@ -14,7 +14,7 @@
   </div></header>
   <main class="frame admin">
     <p class="eyebrow">Ramble Club QA</p>
-    <h1>OAuth simulator</h1>
+    <h1>OAuth simulator</h1><p><a href="/qa/login">Open login tester →</a></p>
     <form id="unlock" class="admin-roster qa-section" autocomplete="off">
       <label for="password">QA admin password</label>
       <div class="admin-search">
@@ -30,7 +30,17 @@
         <select id="client"></select>
         <button id="lock" class="button small" type="button">Lock</button>
         <div id="settings">
+          <form id="callbacks" class="qa-section">
+            <h3>Broker callback URLs</h3>
+            <p class="qa-help">One exact URL per line. Saves apply immediately to the proxy. Add the same URLs in Keycloak → Clients → Valid Redirect URIs.</p>
+            <p id="callback-origins" class="qa-help"></p>
+            <textarea id="callback-urls" rows="5" spellcheck="false"></textarea>
+            <button class="button small" type="submit">Save callback allowlist</button>
+            <p id="callback-status" role="status"></p>
+          </form>
           <form id="switches">
+            <label>Automatically turn switches off after (minutes)<input id="duration" type="number" min="1" max="1440" value="60" required></label>
+            <p id="switch-deadline" class="qa-help"></p>
             <fieldset><legend>Response switches</legend><div id="switch-grid" class="qa-grid"></div></fieldset>
             <label for="required">Required test parameters (JSON)</label>
             <p class="qa-help">Use synthetic values only. Each rule names a parameter, its location, and the grants it applies to.</p>

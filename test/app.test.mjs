@@ -107,6 +107,7 @@ test('pricing verifies JWT, audience, scope, membership and the GET/POST contrac
   assert.equal(first.status, 200);
   assert.equal(first.headers['cache-control'], 'no-store');
   assert.equal(first.json().data[0].member_price, 89.1);
+  assert.equal(first.json().data[0].currency, 'USD');
   assert.equal(first.json().errors[0].error_code, 'not_found');
   assert.equal(first.json().errors[0].error_id, 'missing');
   assert.equal(Object.hasOwn(first.json().errors[0], 'item_id'), false);
@@ -308,6 +309,53 @@ test('QA admin rejects unauthenticated requests and per-client changes reach aut
 });
 
 const postgresUrl = process.env.RAMBLE_TEST_POSTGRES_URL;
+
+test('QA callback and tester endpoints require admin access and bind results to the initiating browser', async t => {
+  const qaPassword = 'qa-test-admin-password-at-least-24';
+  const secureOrigin = 'https://shop.example.test';
+  const app = createApp({ origin: secureOrigin, issuer, database: ':memory:', qaPassword,
+    qaClients: { 'brandstore-broker': ['https://broker.example.test/oauth/callback/first'] } });
+  t.after(app.close);
+  const headers = { ...bearer(qaPassword), 'content-type': 'application/json' };
+  for (const path of ['/api/qa/callbacks?client=brandstore-broker', '/api/qa/login/run?id=unknown', '/api/qa/contract']) {
+    assert.equal((await request(app, path)).status, 401);
+  }
+  const body = { client: 'brandstore-broker', mode: 'proxy', auth: 'basic', secret: 'fixture-secret',
+    pkce: true, provider: 'default', prompt: 'login' };
+  assert.equal((await request(app, '/api/qa/login/start', { method: 'POST', body })).status, 401);
+  const page = await request(app, '/qa/login');
+  assert.equal(page.status, 200);
+  assert.match(page.headers['content-security-policy'], /script-src 'self'/);
+  assert.equal((await request(app, '/qa-login.js')).status, 200);
+  const callbacks = '/api/qa/callbacks?client=brandstore-broker';
+  const urls = ['https://broker.example.test/oauth/callback/first', 'https://broker.example.test/oauth/callback/second'];
+  assert.equal((await request(app, callbacks, { method: 'PUT', headers, body: { urls } })).status, 200);
+  assert.deepEqual((await request(app, callbacks, { headers })).json().urls, urls);
+  assert.equal((await request(app, callbacks, { method: 'PUT', headers,
+    body: { urls: ['https://unknown.example/oauth/callback/one'] } })).status, 400);
+  const started = await request(app, '/api/qa/login/start', { method: 'POST', headers, body });
+  assert.equal(started.status, 200);
+  const cookie = started.headers['set-cookie'];
+  assert.match(cookie, /^__Host-ramble_qa=/);
+  assert.match(cookie, /HttpOnly; SameSite=Lax; Secure/);
+  const browserHeaders = { ...headers, cookie: cookie.split(';')[0] };
+  const id = started.json().id;
+  const runPath = '/api/qa/login/run?id=' + id;
+  assert.equal((await request(app, runPath, { headers })).status, 400);
+  assert.equal((await request(app, runPath, { headers: browserHeaders })).status, 200);
+  assert.ok(!JSON.stringify(started.json()).includes(body.secret));
+  const url = new URL(started.json().authorizationUrl);
+  const callback = '/qa/oauth/callback?' + new URLSearchParams({ state: url.searchParams.get('state'), error: 'access_denied' });
+  await request(app, callback); // another browser cannot consume the state
+  await request(app, callback, { headers: browserHeaders });
+  assert.equal((await request(app, runPath, { headers: browserHeaders })).json().phase, 'failed');
+  const replay = await request(app, callback, { headers: browserHeaders });
+  assert.match(replay.body, /State did not match/);
+  await request(app, '/api/qa/login/clear', { method: 'POST', headers: browserHeaders, body: { id } });
+  assert.equal((await request(app, runPath, { headers: browserHeaders })).status, 400);
+  assert.equal((await request(app, '/api/qa/contract', { headers })).json().base_url, secureOrigin);
+});
+
 test('Postgres persists pending logins, sessions, membership changes and QA state across restarts', {
   skip: !postgresUrl,
 }, async t => {

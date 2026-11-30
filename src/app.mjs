@@ -1,3 +1,5 @@
+import { createLoginTester } from './qa-login.mjs';
+import { pricingContract, simulatePricingResponse } from './contract-checks.mjs';
 import { readFileSync } from 'node:fs';
 import { makeOidc, memberScope, random, same } from './oidc.mjs';
 import { openStore } from './store.mjs';
@@ -9,8 +11,11 @@ const assets = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/shop.js', ['shop.js', 'text/javascript; charset=utf-8']],
   ['/admin.js', ['admin.js', 'text/javascript; charset=utf-8']],
+  ['/qa-login.js', ['qa-login.js', 'text/javascript; charset=utf-8']],
+  ['/qa-result.js', ['qa-result.js', 'text/javascript; charset=utf-8']],
   ['/qa.js', ['qa.js', 'text/javascript; charset=utf-8']],
 ].map(([route, [file, type]]) => [route, { body: readFileSync(new URL('../public/' + file, import.meta.url)), type }]));
+const loginTestPage = readFileSync(new URL('../public/qa-login.html', import.meta.url));
 const qaPage = readFileSync(new URL('../public/qa.html', import.meta.url));
 const proxyRoutes = new Set(['/oauth/authorize', '/oauth/token', '/oauth/refresh', '/oauth/userinfo', '/.well-known/openid-configuration']);
 const adminPage = readFileSync(new URL('../public/admin.html', import.meta.url));
@@ -31,6 +36,7 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
   const store = storage ?? openStore(database, issuer, Boolean(qaPassword));
   const qa = qaPassword ? createQa({ origin, issuer, backchannelIssuer, clients: qaClients,
     store: store.qa, accessClaims: oidc.accessClaims, password: qaPassword, ...qaHooks }) : null;
+  const tester = qa ? createLoginTester({ origin, issuer, backchannelIssuer, qa, accessClaims: oidc.accessClaims }) : null;
   const home = assets.get('/').body.toString().replace('<!-- registration-link -->', registrationEnabled
     ? '<a class="join" href="/auth/register">Create account</a>' : '');
   const admins = new Set(adminSubjects);
@@ -138,6 +144,19 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
         res.writeHead(result.status, result.headers);
         return res.end(result.body);
       }
+      if (qa && route === '/qa/login' && method === 'GET') return send(200, loginTestPage, 'text/html; charset=utf-8');
+      if (tester && method === 'GET' && route === '/qa/oauth/callback') {
+        const result = await tester.callbackResult(url, getCookie(req, 'qa'));
+        const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+        return send(200, '<!doctype html><html lang="en"><meta charset="utf-8"><title>Login test result</title>'
+          + '<link rel="stylesheet" href="/style.css"><script defer src="/qa-result.js"></script>'
+          + '<body class="frame admin" data-run="' + escape(result.id) + '" data-error="' + escape(result.error) + '">'
+          + '<h1>Login test</h1><p id="result">Returning to the test page…</p><a href="/qa/login">Open login tester</a></body></html>', 'text/html; charset=utf-8');
+      }
+      if (tester && method === 'GET' && route === '/qa/oauth/logout') {
+        try { return redirect(await tester.logout(url, getCookie(req, 'qa'))); }
+        catch { return error(400, 'invalid_request', 'Logout link expired or belongs to another browser.'); }
+      }
       if (qa && route === '/qa' && method === 'GET') return send(200, qaPage, 'text/html; charset=utf-8');
       if (qa && route.startsWith('/api/qa/')) {
         if (!qa.authorizeAdmin(req.headers.authorization)) {
@@ -146,12 +165,42 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
         if (method === 'GET' && route === '/api/qa/clients') {
           return send(200, { clients: [...qa.registry.keys()], sharedLog: qa.shared, switchOptions });
         }
+        if (route === '/api/qa/contract' && method === 'GET') return send(200, pricingContract(origin));
+        if (route.startsWith('/api/qa/login/')) {
+          try {
+            if (route === '/api/qa/login/start' && method === 'POST') {
+              const browser = getCookie(req, 'qa') ?? random();
+              const result = await tester.start(await jsonBody(req), browser);
+              res.setHeader('Set-Cookie', cookie('qa', browser, 3600));
+              return send(200, result);
+            }
+            if (route === '/api/qa/login/run' && method === 'GET') return send(200, await tester.get(url.searchParams.get('id'), getCookie(req, 'qa')));
+            const action = route.slice('/api/qa/login/'.length);
+            if (method === 'POST' && ['checks', 'refresh', 'logout', 'clear'].includes(action)) {
+              return send(200, await tester.action((await jsonBody(req))?.id, getCookie(req, 'qa'), action));
+            }
+            return error(405, 'method_not_allowed', 'Unsupported test action.');
+          } catch (problem) { return error(400, 'invalid_request', problem.safe ? problem.message : 'Invalid test settings or test state unavailable.'); }
+        }
         const client = url.searchParams.get('client');
         const logOnly = route === '/api/qa/log';
         if (!qa.validClient(client) && !(logOnly && client === qa.shared)) {
           return error(400, 'invalid_request', 'Select a configured QA client.');
         }
-        if (method === 'GET' && logOnly) return send(200, { entries: await qa.store.list(client) });
+        if (method === 'GET' && logOnly) {
+          await qa.flushLogs();
+          return send(200, { entries: await qa.store.list(client) });
+        }
+        if (route === '/api/qa/callbacks') {
+          if (method === 'PUT') {
+            let urls;
+            try { urls = qa.validateCallbacks((await jsonBody(req))?.urls); }
+            catch (problem) { return error(400, 'invalid_request', problem.message); }
+            await qa.store.saveCallbacks(client, urls);
+          } else if (method !== 'GET') return error(405, 'method_not_allowed', 'Use GET or PUT.');
+          return send(200, { urls: await qa.callbacks(client), approvedOrigins: qa.callbackOrigins,
+            testCallback: qa.testCallback, keycloakSync: 'manual' });
+        }
         if (method === 'GET' && route === '/api/qa/config') return send(200, await qa.settings(client));
         if (method === 'PUT' && route === '/api/qa/config') {
           let config;
@@ -161,6 +210,7 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
           return send(200, await qa.settings(client));
         }
         if (method === 'DELETE' && logOnly) {
+          await qa.flushLogs();
           await qa.store.clear(client);
           return send(200, { ok: true });
         }
@@ -262,10 +312,15 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
       const isLookup = isProfile || isLarge || !!loyaltyRoute;
       if (route === '/api/v1/realtime/member-prices' || isLookup) {
         const details = qa?.metadata(req, url, { endpoint: loyaltyRoute ? '/api/v1/customers/{customerId}/loyalty' : route });
-        let client, applied = [];
-        const track = (status, code) => qa?.log(client, details, status, code, applied);
+        let client, applied = [], responseMode;
+        const track = (status, code) => { void qa?.log(client, details, status, code, applied); };
         const bad = async (status, code, message) => { await track(status, code); return error(status, code, message); };
-        const respond = async body => { await track(200, null); return send(200, body); };
+        const respond = async body => {
+          const result = !isLookup && responseMode ? simulatePricingResponse(body, responseMode) : { body, type: 'application/json; charset=utf-8' };
+          if (!isLookup && responseMode) applied.push('api_response:' + responseMode);
+          track(200, null);
+          return send(200, result.body, result.type);
+        };
         if (method !== 'GET' && (isLookup || method !== 'POST')) {
           res.setHeader('Allow', isLookup ? 'GET' : 'GET, POST');
           return await bad(405, 'method_not_allowed', isLookup ? 'Use GET.' : 'Use GET or POST.');
@@ -285,6 +340,7 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
         if (qa) {
           const fault = await qa.apiFault(client, claims, isLookup, connection.signal);
           applied = fault.applied;
+          responseMode = fault.response;
           if (connection.signal.aborted) return await track(499, null);
           if (applied.includes('api_cacheable')) res.removeHeader?.('Cache-Control');
           if (fault.status) return await bad(fault.status, fault.code, 'Simulated brand API response.');
@@ -318,5 +374,5 @@ export function createApp({ origin, issuer, backchannelIssuer, clientId = 'rambl
       if (!res.destroyed) return error(503, 'temporarily_unavailable', 'Ramble Club is temporarily unavailable.');
     }
   }
-  return { handler, close: () => store.close() };
+  return { handler, close: async () => { await qa?.flushLogs(); await store.close(); } };
 }

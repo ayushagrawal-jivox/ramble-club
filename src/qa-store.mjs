@@ -8,6 +8,13 @@ export function qaSchema(db) {
       issuer TEXT NOT NULL, client TEXT NOT NULL, config TEXT NOT NULL,
       expire_before ${db.epoch} NOT NULL DEFAULT 0, PRIMARY KEY (issuer, client)
     ) ${db.strict};
+    CREATE TABLE IF NOT EXISTS ${db.table('qa_callbacks')} (
+      issuer TEXT NOT NULL, client TEXT NOT NULL, urls TEXT NOT NULL, PRIMARY KEY (issuer, client)
+    ) ${db.strict};
+    CREATE TABLE IF NOT EXISTS ${db.table('qa_test_run')} (
+      id TEXT PRIMARY KEY, issuer TEXT NOT NULL, browser_digest TEXT NOT NULL,
+      callback_state TEXT UNIQUE, data TEXT NOT NULL, expires ${db.epoch} NOT NULL
+    ) ${db.strict};
     CREATE TABLE IF NOT EXISTS ${db.table('qa_logs')} (
       id ${db.identity}, issuer TEXT NOT NULL, client TEXT NOT NULL, entry TEXT NOT NULL
     ) ${db.strict};
@@ -28,8 +35,37 @@ export function openQaStore(db, issuer) {
   const logs = db.table('qa_logs');
   const opaque = db.table('qa_opaque');
   const refresh = db.table('qa_refresh');
+  const callbacks = db.table('qa_callbacks');
+  const runs = db.table('qa_test_run');
   const now = () => Math.floor(Date.now() / 1000);
   return {
+    async callbacks(client, seed) {
+      await db.run(`INSERT INTO ${callbacks} (issuer, client, urls) VALUES (?, ?, ?)
+        ON CONFLICT (issuer, client) DO NOTHING`, issuer, client, JSON.stringify(seed));
+      return JSON.parse((await db.get(`SELECT urls FROM ${callbacks} WHERE issuer = ? AND client = ?`, issuer, client)).urls);
+    },
+    saveCallbacks: (client, urls) => db.run(`INSERT INTO ${callbacks} (issuer, client, urls) VALUES (?, ?, ?)
+      ON CONFLICT (issuer, client) DO UPDATE SET urls = excluded.urls`, issuer, client, JSON.stringify(urls)),
+    createRun: (id, browser, state, data) => db.run(`INSERT INTO ${runs}
+      (id, issuer, browser_digest, callback_state, data, expires) VALUES (?, ?, ?, ?, ?, ?)`,
+      id, issuer, fingerprint(browser), state, JSON.stringify(data), now() + 1800),
+    async run(id, browser) {
+      const row = await db.get(`SELECT data FROM ${runs} WHERE id = ? AND issuer = ? AND browser_digest = ? AND expires > ?`,
+        id, issuer, fingerprint(browser), now());
+      return row ? JSON.parse(row.data) : null;
+    },
+    async takeRun(state, browser) {
+      const row = await db.get(`UPDATE ${runs} SET callback_state = NULL
+        WHERE callback_state = ? AND issuer = ? AND browser_digest = ? AND expires > ? RETURNING id, data`,
+        state, issuer, fingerprint(browser), now());
+      return row ? { id: row.id, data: JSON.parse(row.data) } : null;
+    },
+    updateRun: (id, data) => db.run(`UPDATE ${runs} SET data = ? WHERE id = ? AND issuer = ? AND expires > ?`,
+      JSON.stringify(data), id, issuer, now()),
+    armRun: (id, state) => db.run(`UPDATE ${runs} SET callback_state = ? WHERE id = ? AND issuer = ? AND expires > ?`, state, id, issuer, now()),
+    deleteRun: id => db.run(`DELETE FROM ${runs} WHERE id = ? AND issuer = ?`, id, issuer),
+    clearRun: (id, browser) => db.run(`DELETE FROM ${runs} WHERE id = ? AND issuer = ? AND browser_digest = ?`,
+      id, issuer, fingerprint(browser)),
     async config(client) {
       const row = await db.get(`SELECT config, expire_before FROM ${config} WHERE issuer = ? AND client = ?`, issuer, client);
       return { ...(row ? JSON.parse(row.config) : {}), expireBefore: Number(row?.expire_before ?? 0) };
@@ -72,6 +108,7 @@ export function openQaStore(db, issuer) {
         ON CONFLICT (issuer, client, digest) DO UPDATE SET expires = excluded.expires`, issuer, client, digest, now() + 30 * 86400);
     },
     purgeStatements: time => [
+      [`DELETE FROM ${runs} WHERE expires <= ?`, time],
       [`DELETE FROM ${opaque} WHERE expires <= ?`, time],
       [`DELETE FROM ${refresh} WHERE expires <= ?`, time],
     ],

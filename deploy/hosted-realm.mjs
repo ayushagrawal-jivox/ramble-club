@@ -11,7 +11,8 @@ for (const client of realm.clients) {
     client.redirectUris = [shop + '/auth/callback'];
     client.attributes['post.logout.redirect.uris'] = shop + '/##' + shop + '/auth/login';
   } else {
-    client.redirectUris = [callback];
+    client.redirectUris = [callback, shop + '/qa/oauth/callback'];
+    client.attributes['post.logout.redirect.uris'] = shop + '/qa/oauth/callback';
     if (!client.publicClient) client.secret = '${RAMBLE_BROKER_CLIENT_SECRET}';
   }
 }

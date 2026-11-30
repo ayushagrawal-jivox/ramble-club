@@ -179,7 +179,8 @@
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:5020/oauth/callback/*",
-        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*"
+        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*",
+        "http://localhost:4180/qa/oauth/callback"
       ],
       "defaultClientScopes": [
         "basic",
@@ -192,7 +193,8 @@
         "offline_access"
       ],
       "attributes": {
-        "access.token.lifespan": "60"
+        "access.token.lifespan": "60",
+        "post.logout.redirect.uris": "http://localhost:4180/qa/oauth/callback"
       },
       "secret": "ramble-broker-local-only",
       "clientAuthenticatorType": "client-secret"
@@ -209,7 +211,8 @@
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:5020/oauth/callback/*",
-        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*"
+        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*",
+        "http://localhost:4180/qa/oauth/callback"
       ],
       "defaultClientScopes": [
         "basic",
@@ -223,7 +226,8 @@
       ],
       "attributes": {
         "access.token.lifespan": "60",
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4180/qa/oauth/callback"
       }
     },
     {
@@ -238,7 +242,8 @@
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:5020/oauth/callback/*",
-        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*"
+        "https://auth-broker.qa-auto5.jivox.com/oauth/callback/*",
+        "http://localhost:4180/qa/oauth/callback"
       ],
       "defaultClientScopes": [
         "basic",
@@ -252,7 +257,8 @@
       ],
       "attributes": {
         "access.token.lifespan": "300",
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4180/qa/oauth/callback"
       }
     }
   ],
