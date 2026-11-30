@@ -94,13 +94,25 @@ test('public catalog and CSV contain no member prices', async t => {
   assert.equal(response.json().shopper, null);
   assert.ok(!Object.hasOwn(response.json(), 'memberPrices'));
   const csv = (await request(app, '/feed.csv')).body;
-  assert.match(csv, /SKU-1001,Daybreak Pack,Carry,99.00,USD,true,http:\/\/localhost:4180\/images\/SKU-1001.svg/);
+  const [header, first, , , quoted] = csv.split('\r\n');
+  assert.equal(header, 'item_id,product_name,product_image,gallery_image_1,sub_title,description,category,current_price,currency,'
+    + 'discount_percentage,rating_value,rating_count,custom_badge_1_label,custom_badge_1_value,'
+    + 'purchase_link_1_retailer_name,purchase_link_1_purchase_link,purchase_link_1_retailer_logo_url');
+  assert.equal(first, 'SKU-1001,Daybreak Pack,http://localhost:4180/images/SKU-1001.svg,http://localhost:4180/images/SKU-1001.svg,'
+    + 'Carry · In stock,A 22-liter daypack for long walks and short weekends.,Carry,99.00,USD,0,3.8,18,Members,Club pricing,'
+    + 'Ramble Club,http://localhost:4180/?item=SKU-1001,http://localhost:4180/images/ramble-club-logo.svg');
+  assert.match(quoted, /^SKU-1004,Afterglow Lantern,[^"]*,"A dimmable camp light with a warm, quiet glow\.",Camp,58\.00,/);
+  assert.match(csv, /SKU-1020,Wayfarer Lantern,[^\r]*,Camp · Out of stock,/);
   assert.doesNotMatch(csv, /member_price/);
   const image = await request(app, '/images/SKU-1001.svg');
   assert.equal(image.status, 200);
   assert.equal(image.headers['content-type'], 'image/svg+xml');
   assert.match(image.body, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"[^>]*color="#5d755f"><rect [^>]*fill="#e4e9dc"\/><path /);
   assert.equal((await request(app, '/images/SKU-9999.svg')).status, 404);
+  const logo = await request(app, '/images/ramble-club-logo.svg');
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers['content-type'], 'image/svg+xml');
+  assert.match(logo.body.toString(), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"[^>]*><circle /);
   assert.match((await request(app, '/art.js')).body.toString(), /export const shapes/);
   assert.equal((await request(app, lookup)).status, 401);
 });

@@ -47,8 +47,30 @@ export function pricesFor(tier, ids) {
   return { status: 'success', generated_at: new Date().toISOString(), data, errors };
 }
 
+const csvCell = value => /[",\r\n]/.test(value = String(value)) ? '"' + value.replaceAll('"', '""') + '"' : value;
+
+// Brandstore's canonical product columns; rating values are synthetic but stable per SKU. gallery_image_1 and
+// discount_percentage stay because the test app's product tools show them, so ingestion needs a value.
+// No is_active column: the schema default (true) keeps out-of-stock SKU-1020 listed.
 export function feed(origin) {
-  return ['item_id,name,category,price,currency,in_stock,product_image', ...catalog.map(item =>
-    [item.id, item.name, item.category, (item.cents / 100).toFixed(2), item.currency, item.inStock, origin + '/images/' + item.id + '.svg'].join(',')
-  )].join('\r\n') + '\r\n';
+  const rows = catalog.map((item, index) => ({
+    item_id: item.id,
+    product_name: item.name,
+    product_image: origin + '/images/' + item.id + '.svg',
+    gallery_image_1: origin + '/images/' + item.id + '.svg',
+    sub_title: item.category + ' · ' + (item.inStock ? 'In stock' : 'Out of stock'),
+    description: item.description,
+    category: item.category,
+    current_price: (item.cents / 100).toFixed(2),
+    currency: item.currency,
+    discount_percentage: 0,
+    rating_value: ((38 + index * 7 % 12) / 10).toFixed(1),
+    rating_count: 18 + index * 53 % 240,
+    custom_badge_1_label: 'Members',
+    custom_badge_1_value: 'Club pricing',
+    purchase_link_1_retailer_name: 'Ramble Club',
+    purchase_link_1_purchase_link: origin + '/?item=' + item.id,
+    purchase_link_1_retailer_logo_url: origin + '/images/ramble-club-logo.svg',
+  }));
+  return [Object.keys(rows[0]), ...rows.map(Object.values)].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

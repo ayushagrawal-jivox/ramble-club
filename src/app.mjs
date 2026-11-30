@@ -16,6 +16,7 @@ const assets = new Map([
   ['/qa-login.js', ['qa-login.js', 'text/javascript; charset=utf-8']],
   ['/qa-result.js', ['qa-result.js', 'text/javascript; charset=utf-8']],
   ['/qa.js', ['qa.js', 'text/javascript; charset=utf-8']],
+  ['/images/ramble-club-logo.svg', ['ramble-club-logo.svg', 'image/svg+xml']],
 ].map(([route, [file, type]]) => [route, { body: readFileSync(new URL('../public/' + file, import.meta.url)), type }]));
 const loginTestPage = readFileSync(new URL('../public/qa-login.html', import.meta.url));
 const qaPage = readFileSync(new URL('../public/qa.html', import.meta.url));
