@@ -41,8 +41,8 @@ async function fixture(t, overrides = {}) {
       ? Response.json({ error: 'not_a_member' }, { status: 403 }) : Response.json({ points: 1250, tier: 'gold' });
     if (url.includes('member-prices')) {
       if (!init.headers?.authorization) return Response.json({ error: 'invalid_token' }, { status: 401 });
-      if (!state.tier) return Response.json({ error: 'not_a_member' }, { status: 403 });
-      const body = pricesFor(state.tier, ['SKU-1001', 'SKU-1002', 'missing-review-product']);
+      // Mirrors the pricing API: a Standard shopper (tier null from /me) gets retail prices.
+      const body = pricesFor(state.tier ?? 'Standard', ['SKU-1001', 'SKU-1002', 'missing-review-product']);
       if (state.wrongPrice) body.data[0].member_price = 1;
       return Response.json(body, { headers: { 'cache-control': 'no-store' } });
     }
@@ -154,10 +154,13 @@ test('userinfo mismatch and wrong membership prices are visible failures', async
   assert.equal(run.contractChecks.find(x => x.name === 'Membership discount').status, 'fail');
 });
 
-test('Standard membership expects 403 and missing refresh is a warning', async t => {
+test('Standard membership gets retail prices and missing refresh is a warning', async t => {
   const f = await fixture(t, { tier: null, noRefresh: true }); const id = await f.login();
   const run = await f.tester.get(id, browser);
-  assert.equal(run.hasRefreshToken, false); assert.equal(run.contractChecks[0].status, 'pass');
+  assert.equal(run.hasRefreshToken, false); assert.ok(run.contractChecks.every(c => c.status === 'pass'));
+  assert.equal(run.contractChecks.find(c => c.name === 'Membership discount').detail, 'Standard: 0% discount');
+  assert.equal(run.prices[0].member_price, 99);
+  assert.equal(run.steps.find(s => s.name === 'Pricing contract').status, 'pass');
   assert.ok(run.steps.some(s => s.name === 'Refresh token supplied' && s.status === 'warn'));
 });
 

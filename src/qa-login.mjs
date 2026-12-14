@@ -96,16 +96,11 @@ export function createLoginTester({ origin, issuer, backchannelIssuer = issuer, 
       email: typeof customer.email === 'string' ? customer.email.slice(0, 254) : null, tier: customer.tier ?? 'Standard' };
     const ids = ['SKU-1001', 'SKU-1002', 'missing-review-product'];
     const price = await authenticatedGet(run, origin + '/api/v1/realtime/member-prices?' + new URLSearchParams({ item_ids: ids.join(',') }));
-    run.prices = [];
-    if (own && !customer.tier) {
-      run.contractChecks = [{ name: 'Standard membership', status: price.status === 403 && price.body?.error === 'not_a_member' ? 'pass' : 'fail',
-        detail: `HTTP ${price.status}; Standard shoppers should receive 403 not_a_member` }];
-    } else {
-      run.contractChecks = checkPricingResponse(price, ids, own ? customer.tier : null);
-      if (Array.isArray(price.body?.data)) run.prices = price.body.data.slice(0, 10)
-        .filter(x => typeof x?.item_id === 'string' && typeof x.member_price === 'number')
-        .map(x => ({ item_id: x.item_id.slice(0, 64), member_price: x.member_price, currency: typeof x.currency === 'string' ? x.currency.slice(0, 3) : null }));
-    }
+    // /me reports Standard as a null tier; the pricing API gives Standard shoppers retail (0% off).
+    run.contractChecks = checkPricingResponse(price, ids, own ? customer.tier ?? 'Standard' : null);
+    if (Array.isArray(price.body?.data)) run.prices = price.body.data.slice(0, 10)
+      .filter(x => typeof x?.item_id === 'string' && typeof x.member_price === 'number')
+      .map(x => ({ item_id: x.item_id.slice(0, 64), member_price: x.member_price, currency: typeof x.currency === 'string' ? x.currency.slice(0, 3) : null }));
     step(run, 'Pricing contract', run.contractChecks.every(c => c.status === 'pass') ? 'pass' : 'fail', `HTTP ${price.status}; see contract checks`);
     const loyalty = await authenticatedGet(run, origin + '/api/v1/customers/' + encodeURIComponent(run.subject) + '/loyalty');
     step(run, 'Own loyalty', loyalty.status === 200 && typeof loyalty.body?.points === 'number' && typeof loyalty.body?.tier === 'string' ? 'pass' : 'fail', `HTTP ${loyalty.status}`);
